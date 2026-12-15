@@ -1,0 +1,61 @@
+{
+  "name": "GoHighLevel (GHL) Call Recording QA to Slack",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "ghl-call-completed", "options": {} },
+      "id": "ghl-webhook",
+      "name": "GoHighLevel Call Completed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://scorelineqa.com/api/v1/ingest/' + $env.SCORELINE_INGEST_KEY + '?rubric=sales' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recording_url: $json.body?.recordingUrl || $json.body?.recording_url || $json.recordingUrl, agent: $json.body?.user?.name || $json.body?.assigned_user || 'GHL Rep', customer: $json.body?.contact_name || $json.body?.full_name || 'Lead', external_id: $json.body?.contact_id || $json.body?.id }) }}",
+        "options": {}
+      },
+      "id": "scoreline-ghl",
+      "name": "Evaluate Recording in ScorelineQA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [{ "value1": "={{ $json.verdict }}", "operation": "equals", "value2": "flagged" }]
+        }
+      },
+      "id": "is-flagged",
+      "name": "Critical QA Flag?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'GHL Call QA Flag (' + $json.overall_score + '/100): ' + ($json.coaching_summary || 'Review in ScorelineQA') }) }}",
+        "options": {}
+      },
+      "id": "slack-notify",
+      "name": "Notify Sales Lead in Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1060, 220]
+    }
+  ],
+  "connections": {
+    "GoHighLevel Call Completed": { "main": [[{ "node": "Evaluate Recording in ScorelineQA", "type": "main", "index": 0 }]] },
+    "Evaluate Recording in ScorelineQA": { "main": [[{ "node": "Critical QA Flag?", "type": "main", "index": 0 }]] },
+    "Critical QA Flag?": { "main": [[{ "node": "Notify Sales Lead in Slack", "type": "main", "index": 0 }], []] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
