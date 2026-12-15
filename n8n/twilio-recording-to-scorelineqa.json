@@ -1,0 +1,32 @@
+{
+  "name": "Twilio Recording Status Callback to ScorelineQA",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "twilio-recording-completed", "options": {} },
+      "id": "twilio-hook",
+      "name": "Twilio Recording Callback",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://scorelineqa.com/api/v1/ingest/' + $env.SCORELINE_INGEST_KEY + '?rubric=support' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ recording_url: ($json.body?.RecordingUrl || '') + '.mp3', external_id: $json.body?.CallSid || $json.body?.RecordingSid, agent: $json.query?.agent || 'Twilio Agent' }) }}",
+        "options": {}
+      },
+      "id": "scoreline-twilio",
+      "name": "Score Twilio Audio in ScorelineQA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [540, 300]
+    }
+  ],
+  "connections": {
+    "Twilio Recording Callback": { "main": [[{ "node": "Score Twilio Audio in ScorelineQA", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
