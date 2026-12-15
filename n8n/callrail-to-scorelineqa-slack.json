@@ -1,0 +1,61 @@
+{
+  "name": "CallRail to ScorelineQA Missed-Booking Slack Alert",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "callrail-post-call", "options": {} },
+      "id": "callrail-webhook",
+      "name": "CallRail Post-Call Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://scorelineqa.com/api/v1/ingest/' + $env.SCORELINE_INGEST_KEY + '?rubric=home-services' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || $json) }}",
+        "options": {}
+      },
+      "id": "scoreline-ingest",
+      "name": "Score Audio in ScorelineQA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [{ "value1": "={{ $json.verdict }}", "operation": "notEqual", "value2": "passed" }]
+        }
+      },
+      "id": "check-flagged",
+      "name": "Flagged or Needs Review?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [780, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: 'Missed-booking or QA flag (' + $json.overall_score + '/100) on CallRail call ' + ($json.external_id || '') + ': ' + ($json.coaching_summary || 'Inspect in ScorelineQA') }) }}",
+        "options": {}
+      },
+      "id": "slack-alert",
+      "name": "Post Dispatch Callback Alert to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1040, 220]
+    }
+  ],
+  "connections": {
+    "CallRail Post-Call Webhook": { "main": [[{ "node": "Score Audio in ScorelineQA", "type": "main", "index": 0 }]] },
+    "Score Audio in ScorelineQA": { "main": [[{ "node": "Flagged or Needs Review?", "type": "main", "index": 0 }]] },
+    "Flagged or Needs Review?": { "main": [[{ "node": "Post Dispatch Callback Alert to Slack", "type": "main", "index": 0 }], []] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
